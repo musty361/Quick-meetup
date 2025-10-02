@@ -1,0 +1,118 @@
+{
+  "summary": {
+    "total_tests": 18,
+    "passed_tests": 18,
+    "success_rate": 100.0,
+    "timestamp": "2025-10-02T14:03:16.279926"
+  },
+  "test_results": [
+    {
+      "test_name": "API Root",
+      "status": "PASS",
+      "details": "Status: 200, Expected: 200",
+      "timestamp": "2025-10-02T14:03:14.594460"
+    },
+    {
+      "test_name": "User Registration",
+      "status": "PASS",
+      "details": "Status: 200, Expected: 200",
+      "timestamp": "2025-10-02T14:03:14.928388"
+    },
+    {
+      "test_name": "User Login",
+      "status": "PASS",
+      "details": "Status: 200, Expected: 200",
+      "timestamp": "2025-10-02T14:03:15.200555"
+    },
+    {
+      "test_name": "Get Current User",
+      "status": "PASS",
+      "details": "Status: 200, Expected: 200",
+      "timestamp": "2025-10-02T14:03:15.244395"
+    },
+    {
+      "test_name": "Create Sample Data",
+      "status": "PASS",
+      "details": "Status: 200, Expected: 200",
+      "timestamp": "2025-10-02T14:03:15.285930"
+    },
+    {
+      "test_name": "Get Products",
+      "status": "PASS",
+      "details": "Status: 200, Expected: 200",
+      "timestamp": "2025-10-02T14:03:15.325772"
+    },
+    {
+      "test_name": "Products Data Validation",
+      "status": "PASS",
+      "details": "Found 6 products",
+      "timestamp": "2025-10-02T14:03:15.326376"
+    },
+    {
+      "test_name": "Get Events",
+      "status": "PASS",
+      "details": "Status: 200, Expected: 200",
+      "timestamp": "2025-10-02T14:03:15.365477"
+    },
+    {
+      "test_name": "Events Data Validation",
+      "status": "PASS",
+      "details": "Found 6 events",
+      "timestamp": "2025-10-02T14:03:15.366100"
+    },
+    {
+      "test_name": "Get Products for Cart",
+      "status": "PASS",
+      "details": "Status: 200, Expected: 200",
+      "timestamp": "2025-10-02T14:03:15.405789"
+    },
+    {
+      "test_name": "Add Product to Cart",
+      "status": "PASS",
+      "details": "Status: 200, Expected: 200",
+      "timestamp": "2025-10-02T14:03:15.466399"
+    },
+    {
+      "test_name": "Get Events for Cart",
+      "status": "PASS",
+      "details": "Status: 200, Expected: 200",
+      "timestamp": "2025-10-02T14:03:15.502178"
+    },
+    {
+      "test_name": "Add Event to Cart",
+      "status": "PASS",
+      "details": "Status: 200, Expected: 200",
+      "timestamp": "2025-10-02T14:03:15.544406"
+    },
+    {
+      "test_name": "Get Cart",
+      "status": "PASS",
+      "details": "Status: 200, Expected: 200",
+      "timestamp": "2025-10-02T14:03:15.585780"
+    },
+    {
+      "test_name": "Cart Data Validation",
+      "status": "PASS",
+      "details": "Found 2 cart items",
+      "timestamp": "2025-10-02T14:03:15.586407"
+    },
+    {
+      "test_name": "Create Checkout Session",
+      "status": "PASS",
+      "details": "Status: 200, Expected: 200",
+      "timestamp": "2025-10-02T14:03:16.239692"
+    },
+    {
+      "test_name": "Checkout Session Validation",
+      "status": "PASS",
+      "details": "Session created with ID: cs_test_a1MgNdjqUcE1jqmOmPIgYXoGuUNYDRSFCnbADiMBdVms2oghZS1kPvNKVn",
+      "timestamp": "2025-10-02T14:03:16.240376"
+    },
+    {
+      "test_name": "Remove Cart Item",
+      "status": "PASS",
+      "details": "Status: 200, Expected: 200",
+      "timestamp": "2025-10-02T14:03:16.279043"
+    }
+  ]
+}
