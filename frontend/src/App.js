@@ -91,14 +91,26 @@ const AuthProvider = ({ children }) => {
   );
 };
 
-// Components
-const Header = () => {
-  const { user, logout } = useAuth();
-  const [showAuth, setShowAuth] = useState(false);
+// Cart Context
+const CartContext = createContext();
+
+const useCart = () => {
+  const context = useContext(CartContext);
+  if (!context) {
+    throw new Error('useCart must be used within a CartProvider');
+  }
+  return context;
+};
+
+const CartProvider = ({ children }) => {
+  const { user } = useAuth();
   const [cartItems, setCartItems] = useState([]);
 
   const fetchCartItems = async () => {
-    if (!user) return;
+    if (!user) {
+      setCartItems([]);
+      return;
+    }
     try {
       const response = await axios.get(`${API}/cart`);
       setCartItems(response.data);
@@ -110,6 +122,19 @@ const Header = () => {
   useEffect(() => {
     fetchCartItems();
   }, [user]);
+
+  return (
+    <CartContext.Provider value={{ cartItems, fetchCartItems }}>
+      {children}
+    </CartContext.Provider>
+  );
+};
+
+// Components
+const Header = () => {
+  const { user, logout } = useAuth();
+  const { cartItems, fetchCartItems } = useCart();
+  const [showAuth, setShowAuth] = useState(false);
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/60">
