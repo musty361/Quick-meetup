@@ -212,6 +212,9 @@ const AuthModal = ({ onClose }) => {
         <DialogTitle data-testid="auth-modal-title">
           {isLogin ? 'Login to Your Account' : 'Create New Account'}
         </DialogTitle>
+        <DialogDescription>
+          {isLogin ? 'Enter your credentials to access your account' : 'Fill in the details below to create a new account'}
+        </DialogDescription>
       </DialogHeader>
       
       <form onSubmit={handleSubmit} className="space-y-4 mt-4" data-testid="auth-form">
