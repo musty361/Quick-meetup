@@ -33,7 +33,7 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 30
 stripe_api_key = os.environ.get('STRIPE_API_KEY', 'sk_test_emergent')
 
 # Create the main app without a prefix
-app = FastAPI(title="QuickMeetups Marketplace", description="Ecommerce + Events Marketplace Platform")
+app = FastAPI(title="QuickMeetups Pro Marketplace", description="Advanced Ecommerce + Events Marketplace Platform inspired by gtickets & Meetup")
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
@@ -48,6 +48,8 @@ class User(BaseModel):
     hashed_password: str
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     is_active: bool = True
+    profile_image: Optional[str] = None
+    bio: Optional[str] = None
 
 class UserCreate(BaseModel):
     email: EmailStr
@@ -64,8 +66,10 @@ class UserResponse(BaseModel):
     username: str
     created_at: datetime
     is_active: bool
+    profile_image: Optional[str] = None
+    bio: Optional[str] = None
 
-# Product Models
+# Enhanced Product Models
 class Product(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     name: str
@@ -77,6 +81,10 @@ class Product(BaseModel):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     created_by: str  # user_id
     is_active: bool = True
+    tags: List[str] = []
+    brand: Optional[str] = None
+    rating: float = 0.0
+    reviews_count: int = 0
 
 class ProductCreate(BaseModel):
     name: str
@@ -85,6 +93,8 @@ class ProductCreate(BaseModel):
     category: str
     image_url: str
     stock_quantity: int = 1
+    tags: List[str] = []
+    brand: Optional[str] = None
 
 class ProductResponse(BaseModel):
     id: str
@@ -97,47 +107,89 @@ class ProductResponse(BaseModel):
     created_at: datetime
     created_by: str
     is_active: bool
+    tags: List[str]
+    brand: Optional[str]
+    rating: float
+    reviews_count: int
 
-# Event Models
+# Enhanced Event Models (inspired by gtickets & Meetup)
 class Event(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     title: str
     description: str
     event_date: datetime
+    end_date: Optional[datetime] = None
     location: str
+    venue_details: Optional[str] = None
     ticket_price: float
     max_attendees: int
     current_attendees: int = 0
     image_url: str
     category: str
+    tags: List[str] = []
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    created_by: str  # user_id
+    created_by: str  # user_id (organizer)
+    organizer_name: Optional[str] = None
+    organizer_bio: Optional[str] = None
     is_active: bool = True
+    is_featured: bool = False
+    event_type: str = "single"  # single, recurring, series
+    requirements: Optional[str] = None
+    what_to_bring: Optional[str] = None
+    refund_policy: str = "No refunds"
 
 class EventCreate(BaseModel):
     title: str
     description: str
     event_date: datetime
+    end_date: Optional[datetime] = None
     location: str
+    venue_details: Optional[str] = None
     ticket_price: float
     max_attendees: int
     image_url: str
     category: str
+    tags: List[str] = []
+    organizer_name: Optional[str] = None
+    organizer_bio: Optional[str] = None
+    event_type: str = "single"
+    requirements: Optional[str] = None
+    what_to_bring: Optional[str] = None
+    refund_policy: str = "No refunds"
 
 class EventResponse(BaseModel):
     id: str
     title: str
     description: str
     event_date: datetime
+    end_date: Optional[datetime]
     location: str
+    venue_details: Optional[str]
     ticket_price: float
     max_attendees: int
     current_attendees: int
     image_url: str
     category: str
+    tags: List[str]
     created_at: datetime
     created_by: str
+    organizer_name: Optional[str]
+    organizer_bio: Optional[str]
     is_active: bool
+    is_featured: bool
+    event_type: str
+    requirements: Optional[str]
+    what_to_bring: Optional[str]
+    refund_policy: str
+
+# RSVP Model (Meetup-inspired)
+class RSVP(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    event_id: str
+    user_id: str
+    status: str = "going"  # going, maybe, not_going
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    notes: Optional[str] = None
 
 # Cart Models
 class CartItem(BaseModel):
@@ -237,7 +289,7 @@ async def get_current_user_optional(request: Request) -> Optional[User]:
 
 @api_router.get("/")
 async def root():
-    return {"message": "QuickMeetups Marketplace API", "version": "1.0"}
+    return {"message": "QuickMeetups Pro Marketplace API", "version": "2.0", "features": ["gtickets-inspired", "meetup-enhanced", "stripe-payments"]}
 
 # Auth Routes
 @api_router.post("/auth/register", response_model=UserResponse)
@@ -278,14 +330,39 @@ async def login(user_data: UserLogin):
 async def get_current_user_info(current_user: User = Depends(get_current_user)):
     return UserResponse(**current_user.dict())
 
-# Product Routes
+# Enhanced Product Routes
 @api_router.get("/products", response_model=List[ProductResponse])
-async def get_products(limit: int = 20, skip: int = 0, category: Optional[str] = None):
+async def get_products(
+    limit: int = 20, 
+    skip: int = 0, 
+    category: Optional[str] = None,
+    search: Optional[str] = None,
+    min_price: Optional[float] = None,
+    max_price: Optional[float] = None,
+    sort_by: str = "created_at"
+):
     query = {"is_active": True}
+    
     if category:
         query["category"] = category
     
-    products = await db.products.find(query).skip(skip).limit(limit).to_list(limit)
+    if search:
+        query["$or"] = [
+            {"name": {"$regex": search, "$options": "i"}},
+            {"description": {"$regex": search, "$options": "i"}},
+            {"tags": {"$in": [search]}}
+        ]
+    
+    if min_price is not None:
+        query["price"] = query.get("price", {})
+        query["price"]["$gte"] = min_price
+    
+    if max_price is not None:
+        query["price"] = query.get("price", {})
+        query["price"]["$lte"] = max_price
+    
+    sort_direction = -1 if sort_by == "created_at" else 1
+    products = await db.products.find(query).sort(sort_by, sort_direction).skip(skip).limit(limit).to_list(limit)
     return [ProductResponse(**product) for product in products]
 
 @api_router.get("/products/{product_id}", response_model=ProductResponse)
@@ -304,14 +381,52 @@ async def create_product(product_data: ProductCreate, current_user: User = Depen
     await db.products.insert_one(product.dict())
     return ProductResponse(**product.dict())
 
-# Event Routes
+# Enhanced Event Routes (gtickets & Meetup inspired)
 @api_router.get("/events", response_model=List[EventResponse])
-async def get_events(limit: int = 20, skip: int = 0, category: Optional[str] = None):
+async def get_events(
+    limit: int = 20, 
+    skip: int = 0, 
+    category: Optional[str] = None,
+    search: Optional[str] = None,
+    min_price: Optional[float] = None,
+    max_price: Optional[float] = None,
+    location: Optional[str] = None,
+    upcoming_only: bool = True,
+    featured_only: bool = False,
+    sort_by: str = "event_date"
+):
     query = {"is_active": True}
+    
+    if upcoming_only:
+        query["event_date"] = {"$gte": datetime.now(timezone.utc)}
+    
+    if featured_only:
+        query["is_featured"] = True
+    
     if category:
         query["category"] = category
     
-    events = await db.events.find(query).skip(skip).limit(limit).to_list(limit)
+    if location:
+        query["location"] = {"$regex": location, "$options": "i"}
+    
+    if search:
+        query["$or"] = [
+            {"title": {"$regex": search, "$options": "i"}},
+            {"description": {"$regex": search, "$options": "i"}},
+            {"tags": {"$in": [search]}},
+            {"location": {"$regex": search, "$options": "i"}}
+        ]
+    
+    if min_price is not None:
+        query["ticket_price"] = query.get("ticket_price", {})
+        query["ticket_price"]["$gte"] = min_price
+    
+    if max_price is not None:
+        query["ticket_price"] = query.get("ticket_price", {})
+        query["ticket_price"]["$lte"] = max_price
+    
+    sort_direction = 1 if sort_by == "event_date" else -1
+    events = await db.events.find(query).sort(sort_by, sort_direction).skip(skip).limit(limit).to_list(limit)
     return [EventResponse(**event) for event in events]
 
 @api_router.get("/events/{event_id}", response_model=EventResponse)
@@ -330,6 +445,47 @@ async def create_event(event_data: EventCreate, current_user: User = Depends(get
     await db.events.insert_one(event.dict())
     return EventResponse(**event.dict())
 
+# RSVP Routes (Meetup-inspired)
+@api_router.post("/events/{event_id}/rsvp")
+async def rsvp_to_event(event_id: str, status: str, notes: Optional[str] = None, current_user: User = Depends(get_current_user)):
+    # Check if event exists
+    event = await db.events.find_one({"id": event_id, "is_active": True})
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found")
+    
+    # Check existing RSVP
+    existing_rsvp = await db.rsvps.find_one({"event_id": event_id, "user_id": current_user.id})
+    
+    if existing_rsvp:
+        # Update existing RSVP
+        await db.rsvps.update_one(
+            {"id": existing_rsvp["id"]},
+            {"$set": {"status": status, "notes": notes}}
+        )
+    else:
+        # Create new RSVP
+        rsvp = RSVP(
+            event_id=event_id,
+            user_id=current_user.id,
+            status=status,
+            notes=notes
+        )
+        await db.rsvps.insert_one(rsvp.dict())
+    
+    # Update event attendee count
+    going_count = await db.rsvps.count_documents({"event_id": event_id, "status": "going"})
+    await db.events.update_one(
+        {"id": event_id},
+        {"$set": {"current_attendees": going_count}}
+    )
+    
+    return {"message": f"RSVP updated to {status}"}
+
+@api_router.get("/events/{event_id}/attendees")
+async def get_event_attendees(event_id: str):
+    attendees = await db.rsvps.find({"event_id": event_id, "status": "going"}).to_list(1000)
+    return {"attendees": len(attendees), "event_id": event_id}
+
 # Cart Routes
 @api_router.get("/cart", response_model=List[CartItemResponse])
 async def get_cart(current_user: User = Depends(get_current_user)):
@@ -346,7 +502,8 @@ async def get_cart(current_user: User = Depends(get_current_user)):
                 cart_item.item_details = {
                     "name": product["name"],
                     "price": product["price"],
-                    "image_url": product["image_url"]
+                    "image_url": product["image_url"],
+                    "category": product["category"]
                 }
         
         elif item["item_type"] == "event" and item["event_id"]:
@@ -355,7 +512,9 @@ async def get_cart(current_user: User = Depends(get_current_user)):
                 cart_item.item_details = {
                     "name": event["title"],
                     "price": event["ticket_price"],
-                    "image_url": event["image_url"]
+                    "image_url": event["image_url"],
+                    "category": event["category"],
+                    "event_date": event["event_date"]
                 }
         
         enriched_items.append(cart_item)
@@ -369,11 +528,15 @@ async def add_to_cart(cart_data: CartItemCreate, current_user: User = Depends(ge
         product = await db.products.find_one({"id": cart_data.product_id, "is_active": True})
         if not product:
             raise HTTPException(status_code=404, detail="Product not found")
+        if product["stock_quantity"] < cart_data.quantity:
+            raise HTTPException(status_code=400, detail="Insufficient stock")
     
     elif cart_data.item_type == "event" and cart_data.event_id:
         event = await db.events.find_one({"id": cart_data.event_id, "is_active": True})
         if not event:
             raise HTTPException(status_code=404, detail="Event not found")
+        if event["current_attendees"] >= event["max_attendees"]:
+            raise HTTPException(status_code=400, detail="Event is sold out")
     
     # Check if item already in cart
     existing_item = await db.cart_items.find_one({
@@ -407,7 +570,7 @@ async def remove_from_cart(item_id: str, current_user: User = Depends(get_curren
         raise HTTPException(status_code=404, detail="Cart item not found")
     return {"message": "Item removed from cart"}
 
-# Payment Routes
+# Enhanced Payment Routes
 @api_router.post("/checkout/session")
 async def create_checkout_session(checkout_data: CheckoutRequest, current_user: User = Depends(get_current_user)):
     # Get cart items
@@ -419,7 +582,7 @@ async def create_checkout_session(checkout_data: CheckoutRequest, current_user: 
     if not cart_items:
         raise HTTPException(status_code=400, detail="No valid cart items found")
     
-    # Calculate total amount
+    # Calculate total amount and prepare line items
     total_amount = 0.0
     items_details = []
     
@@ -466,7 +629,8 @@ async def create_checkout_session(checkout_data: CheckoutRequest, current_user: 
         metadata={
             "user_id": current_user.id,
             "cart_items": ",".join(checkout_data.cart_items),
-            "items_count": str(len(items_details))
+            "items_count": str(len(items_details)),
+            "platform": "quickmeetups-pro"
         }
     )
     
@@ -529,10 +693,20 @@ async def get_checkout_status(session_id: str, current_user: User = Depends(get_
         if checkout_status.payment_status == "paid":
             cart_items_ids = transaction["metadata"].get("cart_items", "").split(",")
             if cart_items_ids:
+                # Clear cart items
                 await db.cart_items.delete_many({
                     "id": {"$in": cart_items_ids},
                     "user_id": current_user.id
                 })
+                
+                # Update event attendee counts for event tickets
+                for cart_item_id in cart_items_ids:
+                    cart_item = await db.cart_items.find_one({"id": cart_item_id})
+                    if cart_item and cart_item["item_type"] == "event":
+                        await db.events.update_one(
+                            {"id": cart_item["event_id"]},
+                            {"$inc": {"current_attendees": cart_item["quantity"]}}
+                        )
     
     return {
         "session_id": session_id,
@@ -568,88 +742,150 @@ async def stripe_webhook(request: Request):
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-# Sample Data Creation (for demo)
+# Analytics & Stats Routes
+@api_router.get("/stats")
+async def get_platform_stats():
+    total_products = await db.products.count_documents({"is_active": True})
+    total_events = await db.events.count_documents({"is_active": True})
+    total_users = await db.users.count_documents({"is_active": True})
+    total_transactions = await db.payment_transactions.count_documents({"payment_status": "paid"})
+    
+    return {
+        "products": total_products,
+        "events": total_events,
+        "users": total_users,
+        "transactions": total_transactions
+    }
+
+# Enhanced Sample Data Creation
 @api_router.post("/sample-data")
-async def create_sample_data():
-    # Sample products
+async def create_enhanced_sample_data():
+    # Enhanced sample products with better categorization
     sample_products = [
         {
-            "name": "Wireless Headphones",
-            "description": "Premium wireless headphones with noise cancellation",
+            "name": "Premium Wireless Headphones",
+            "description": "Premium wireless headphones with active noise cancellation, 30-hour battery life, and crystal-clear audio quality. Perfect for work, travel, and entertainment.",
             "price": 199.99,
             "category": "Electronics",
             "image_url": "https://images.unsplash.com/photo-1498049794561-7780e7231661",
             "stock_quantity": 50,
-            "created_by": "system"
+            "created_by": "system",
+            "tags": ["wireless", "noise-cancelling", "premium", "audio"],
+            "brand": "TechSound",
+            "rating": 4.8,
+            "reviews_count": 324
         },
         {
-            "name": "Gaming Setup",
-            "description": "Complete gaming setup with keyboard and accessories",
+            "name": "Gaming Setup Pro",
+            "description": "Complete gaming setup with mechanical keyboard, gaming mouse, and RGB accessories. Designed for professional gamers and enthusiasts.",
             "price": 299.99,
             "category": "Electronics",
             "image_url": "https://images.unsplash.com/photo-1550009158-9ebf69173e03",
             "stock_quantity": 25,
-            "created_by": "system"
+            "created_by": "system",
+            "tags": ["gaming", "mechanical", "rgb", "pro"],
+            "brand": "GameMaster",
+            "rating": 4.7,
+            "reviews_count": 186
         },
         {
-            "name": "Modern Workspace",
-            "description": "Ergonomic workspace setup for productivity",
+            "name": "Ergonomic Workspace Bundle",
+            "description": "Complete ergonomic workspace solution including standing desk, monitor arms, and productivity accessories. Boost your productivity and comfort.",
             "price": 599.99,
             "category": "Office",
             "image_url": "https://images.pexels.com/photos/356056/pexels-photo-356056.jpeg",
             "stock_quantity": 15,
-            "created_by": "system"
+            "created_by": "system",
+            "tags": ["ergonomic", "productivity", "workspace", "health"],
+            "brand": "ErgoPro",
+            "rating": 4.9,
+            "reviews_count": 98
         }
     ]
     
-    # Sample events
+    # Enhanced sample events with detailed information
     sample_events = [
         {
             "title": "Tech Innovation Summit 2025",
-            "description": "Join industry leaders discussing the future of technology and innovation",
+            "description": "Join industry leaders, startups, and innovators for a full day of insights into the future of technology. Featuring keynotes from top tech CEOs, interactive workshops, and networking opportunities.",
             "event_date": datetime(2025, 3, 15, 9, 0, tzinfo=timezone.utc),
+            "end_date": datetime(2025, 3, 15, 18, 0, tzinfo=timezone.utc),
             "location": "San Francisco Convention Center",
+            "venue_details": "Hall A, 747 Howard St, San Francisco, CA 94103. Parking available on-site.",
             "ticket_price": 149.99,
             "max_attendees": 500,
             "image_url": "https://images.unsplash.com/photo-1560439514-0fc9d2cd5e1b",
             "category": "Technology",
-            "created_by": "system"
+            "tags": ["tech", "innovation", "networking", "AI", "startups"],
+            "created_by": "system",
+            "organizer_name": "Tech Innovators Collective",
+            "organizer_bio": "Leading technology conference organizer with 10+ years experience.",
+            "is_featured": True,
+            "event_type": "single",
+            "requirements": "Professional attire recommended. Bring business cards for networking.",
+            "what_to_bring": "Laptop for workshop sessions, notebook, business cards",
+            "refund_policy": "Full refund up to 7 days before event. No refunds after."
         },
         {
-            "title": "Startup Networking Conference",
-            "description": "Connect with entrepreneurs, investors, and industry experts",
+            "title": "Startup Networking & Pitch Night",
+            "description": "Connect with entrepreneurs, investors, and industry experts in an evening of networking and startup pitches. Great opportunity to find co-founders, investors, or your next career move.",
             "event_date": datetime(2025, 2, 28, 18, 30, tzinfo=timezone.utc),
+            "end_date": datetime(2025, 2, 28, 22, 0, tzinfo=timezone.utc),
             "location": "Downtown Business Center",
+            "venue_details": "Innovation Hub, 123 Market Street, 5th Floor. Free valet parking.",
             "ticket_price": 75.00,
             "max_attendees": 200,
             "image_url": "https://images.unsplash.com/photo-1540575467063-178a50c2df87",
             "category": "Business",
-            "created_by": "system"
+            "tags": ["startup", "networking", "pitch", "investors", "entrepreneurs"],
+            "created_by": "system",
+            "organizer_name": "Startup Community SF",
+            "organizer_bio": "Building the startup ecosystem in San Francisco since 2018.",
+            "is_featured": True,
+            "event_type": "single",
+            "requirements": "Bring your elevator pitch and business cards. Open to all experience levels.",
+            "what_to_bring": "Business cards, pitch deck (optional), positive attitude",
+            "refund_policy": "50% refund up to 3 days before event."
         },
         {
-            "title": "AI Workshop Series",
-            "description": "Hands-on workshop covering AI development and implementation",
+            "title": "Hands-on AI Development Workshop",
+            "description": "Intensive workshop covering practical AI development and implementation. Learn to build and deploy AI models with real-world applications. Perfect for developers and data scientists.",
             "event_date": datetime(2025, 2, 20, 14, 0, tzinfo=timezone.utc),
+            "end_date": datetime(2025, 2, 20, 18, 0, tzinfo=timezone.utc),
             "location": "Tech Hub - Building A",
+            "venue_details": "Room 201, 456 Tech Boulevard. Limited to 50 participants for hands-on learning.",
             "ticket_price": 99.99,
             "max_attendees": 50,
             "image_url": "https://images.unsplash.com/photo-1505373877841-8d25f7d46678",
             "category": "Workshop",
-            "created_by": "system"
+            "tags": ["AI", "machine-learning", "hands-on", "development", "python"],
+            "created_by": "system",
+            "organizer_name": "AI Academy",
+            "organizer_bio": "Expert AI instructors with industry experience at Google, OpenAI, and Tesla.",
+            "is_featured": False,
+            "event_type": "single",
+            "requirements": "Basic Python knowledge required. Laptop with Python 3.8+ installed.",
+            "what_to_bring": "Laptop with Python environment, charger, notebook for notes",
+            "refund_policy": "Full refund up to 5 days before workshop."
         }
     ]
     
-    # Insert products
+    # Insert enhanced products
     for product_data in sample_products:
         product = Product(**product_data)
         await db.products.insert_one(product.dict())
     
-    # Insert events
+    # Insert enhanced events
     for event_data in sample_events:
         event = Event(**event_data)
         await db.events.insert_one(event.dict())
     
-    return {"message": "Sample data created successfully"}
+    return {
+        "message": "Enhanced sample data created successfully",
+        "products": len(sample_products),
+        "events": len(sample_events),
+        "features": ["gtickets-inspired", "meetup-enhanced", "stripe-ready"]
+    }
 
 # Include the router in the main app
 app.include_router(api_router)
