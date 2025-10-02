@@ -371,6 +371,7 @@ const CartButton = ({ items, onUpdate }) => {
 
 const HomePage = () => {
   const { user } = useAuth();
+  const { fetchCartItems } = useCart();
   const [products, setProducts] = useState([]);
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -411,6 +412,8 @@ const HomePage = () => {
       });
       
       toast.success('Item added to cart!');
+      // Refresh cart items to update UI
+      await fetchCartItems();
     } catch (error) {
       console.error('Error adding to cart:', error);
       toast.error('Failed to add item to cart');
