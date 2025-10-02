@@ -326,6 +326,9 @@ const CartButton = ({ items, onUpdate }) => {
       <DialogContent className="max-w-md" data-testid="cart-modal">
         <DialogHeader>
           <DialogTitle>Shopping Cart ({totalItems} items)</DialogTitle>
+          <DialogDescription>
+            Review your selected items and proceed to checkout
+          </DialogDescription>
         </DialogHeader>
         
         <div className="max-h-96 overflow-y-auto space-y-3">
